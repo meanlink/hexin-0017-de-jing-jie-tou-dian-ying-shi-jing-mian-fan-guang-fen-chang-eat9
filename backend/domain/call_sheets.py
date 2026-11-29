@@ -19,6 +19,8 @@ def get_sheet(conn, sheet_id):
 def sign(conn, body, signer):
     location_schedule(conn)
     survey = get(conn, body.survey_id)
+    if survey["status"] != "complete":
+        raise DomainError(409, "This reflection group is still being calculated; sign once it is settled")
     day = survey["shoot_day"]
     meter_day(conn, day)
     if cutoff(conn, day) != survey["cutoff"]:

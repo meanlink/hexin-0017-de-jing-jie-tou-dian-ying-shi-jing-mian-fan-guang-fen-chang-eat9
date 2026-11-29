@@ -1,21 +1,18 @@
-from collections import defaultdict
-
-from sklearn.cluster import AgglomerativeClustering
-
-from core.errors import DomainError
 from domain.continuity_features import vectors
+from domain.ward_engine import Ward, cut
 
 
 def survey_groups(readings, distance):
+    """一次性算完全批的参考实现：建整棵树再按阈值切分。"""
     if len(readings) < 4 or len({row["shot"] for row in readings}) < 2:
+        from core.errors import DomainError
+
         raise DomainError(409, "Compare at least four takes across two shots before grouping")
-    labels = AgglomerativeClustering(
-        n_clusters=None, linkage="ward", distance_threshold=distance
-    ).fit_predict(vectors(readings))
-    clusters = defaultdict(list)
-    for label, reading in zip(labels, readings):
-        clusters[int(label)].append(reading)
-    return sorted(clusters.values(), key=lambda group: min(row["id"] for row in group))
+    engine = Ward(vectors(readings))
+    while not engine.complete:
+        engine.step()
+    groups = cut(engine.merges, len(readings), distance)
+    return [[readings[leaf] for leaf in group] for group in groups]
 
 
 def summarize(groups):
